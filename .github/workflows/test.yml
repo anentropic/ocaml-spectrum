@@ -72,7 +72,9 @@ jobs:
           ocaml-compiler: 5.4
           dune-cache: true
 
-      - run: opam install . --deps-only --with-test ocp-indent
+      # The two formatters from the package's with-dev-setup deps, without the rest
+      # (ocaml-lsp-server, utop, opam-publish), which the hooks don't need.
+      - run: opam install . --deps-only --with-test ocamlformat ocp-indent
 
       # pipx comes with the runner, so this needs no extra action in actions.lock.
       - name: Install prek
