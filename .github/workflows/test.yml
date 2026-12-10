@@ -56,3 +56,25 @@ jobs:
         with:
           name: odoc-html
           path: _build/default/_doc/_html/
+
+  # The hooks in .pre-commit-config.yaml (dune build @fmt, ocp-indent, dune build).
+  # Until 2026-12 nothing ran them in CI.
+  pre-commit:
+    name: Pre-commit hooks (prek)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: ocaml/setup-ocaml@v3.9.1
+        with:
+          ocaml-compiler: 5.4
+          dune-cache: true
+
+      - run: opam install . --deps-only --with-test ocp-indent
+
+      # pipx comes with the runner, so this needs no extra action in actions.lock.
+      - name: Install prek
+        run: pipx install prek
+
+      - name: Run pre-commit hooks
+        run: prek run --all-files --show-diff-on-failure
