@@ -61,7 +61,9 @@ jobs:
   # Until 2026-12 nothing ran them in CI.
   pre-commit:
     name: Pre-commit hooks (prek)
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: on the ubuntu-26.04 image it is moving to, setup-ocaml
+    # fails installing musl-tools ("Unable to locate package").
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7.0.1
 
