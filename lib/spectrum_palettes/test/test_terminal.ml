@@ -176,12 +176,10 @@ let test_xterm256_to_code () =
   check int "green -> 2" 2
     (Xterm256.to_code (Xterm256.of_string "green"));
 
-  (* Test code range - should be 0-255 *)
-  List.iter (fun color ->
-      let code = Xterm256.to_code (Xterm256.of_string color) in
-      check bool (Printf.sprintf "%s code in range" color) true
-        (code >= 0 && code <= 255)
-    ) ["black"; "red"; "green"; "yellow"; "blue"; "fuchsia"; "teal"; "white"]
+  List.iter (fun (color, expected) ->
+      check int (Printf.sprintf "%s -> %d" color expected) expected
+        (Xterm256.to_code (Xterm256.of_string color))
+    ) ["red", 9; "yellow", 11; "blue", 12; "fuchsia", 13; "teal", 6; "white", 15]
 
 let test_xterm256_to_color () =
   (* Test known RGB values *)
@@ -223,37 +221,17 @@ let test_xterm256_nearest_exact () =
 
 let test_xterm256_nearest_approximate () =
   (* Test with color between palette values *)
-  let orange_ish = rgb 255 128 0 in
-  let nearest = Xterm256.nearest orange_ish in
-  (* Should be close to an orange/yellow color in palette *)
-  let c = Gg.Color.to_srgb nearest in
-  let r = int_of_float (Float.round (255. *. Gg.Color.r c)) in
-  let g = int_of_float (Float.round (255. *. Gg.Color.g c)) in
-  check bool "orange-ish has high red" true (r > 200);
-  check bool "orange-ish has medium-high green" true (g > 100);
+  check v4_testable "orange-ish -> dark-orange (255,135,0)"
+    (rgb 255 135 0) (Xterm256.nearest (rgb 255 128 0));
 
-  (* Test with very dark color -> should map to very dark palette color *)
-  let very_dark = rgb 5 5 5 in
-  let nearest_dark = Xterm256.nearest very_dark in
-  let c = Gg.Color.to_srgb nearest_dark in
-  let r = int_of_float (Float.round (255. *. Gg.Color.r c)) in
-  let g = int_of_float (Float.round (255. *. Gg.Color.g c)) in
-  let b = int_of_float (Float.round (255. *. Gg.Color.b c)) in
-  (* Should map to a very dark color (all components < 20) *)
-  check bool "very dark maps to dark color" true
-    (r < 20 && g < 20 && b < 20)
+  (* Very dark color -> darkest grey of the greyscale ramp *)
+  check v4_testable "very dark -> grey-3 (8,8,8)"
+    (rgb 8 8 8) (Xterm256.nearest (rgb 5 5 5))
 
 let test_xterm256_nearest_grayscale () =
-  (* Xterm256 has a grayscale ramp - test it works *)
-  let gray50 = rgb 128 128 128 in
-  let nearest = Xterm256.nearest gray50 in
-  let c = Gg.Color.to_srgb nearest in
-  let r = int_of_float (Float.round (255. *. Gg.Color.r c)) in
-  let g = int_of_float (Float.round (255. *. Gg.Color.g c)) in
-  let b = int_of_float (Float.round (255. *. Gg.Color.b c)) in
-  (* Should map to a neutral gray (r ≈ g ≈ b) *)
-  check bool "gray maps to neutral color" true
-    (abs (r - g) < 30 && abs (g - b) < 30 && abs (r - b) < 30)
+  (* 128,128,128 is in the palette, so nearest returns it exactly *)
+  check v4_testable "gray50 -> (128,128,128)"
+    (rgb 128 128 128) (Xterm256.nearest (rgb 128 128 128))
 
 (* ===== Test Suite ===== *)
 

@@ -3,21 +3,66 @@ open Alcotest
 open Spectrum.Parser
 
 (* Test helpers *)
-let _error = testable Fmt.exn ( = )
+
+let pp_color_def ppf = function
+  | NamedBasicColor c -> Format.fprintf ppf "NamedBasicColor(%d)" (Basic.to_code c)
+  | Named256Color c -> Format.fprintf ppf "Named256Color(%d)" (Xterm256.to_code c)
+  | RgbColor c ->
+    let x = rgba_of_color c in
+    Format.fprintf ppf "RgbColor(%d,%d,%d)" x.r x.g x.b
+
+let color_def = testable pp_color_def ( = )
+
+let token = testable (fun ppf -> function
+    | Foreground c -> Format.fprintf ppf "Foreground %a" pp_color_def c
+    | Background c -> Format.fprintf ppf "Background %a" pp_color_def c
+    | Control s -> Format.fprintf ppf "Control %d" (Style.to_code s)
+  ) ( = )
+
+let compound = testable (fun ppf c ->
+    let flags = [
+      "bold", c.bold; "dim", c.dim; "italic", c.italic;
+      "underline", c.underline; "blink", c.blink; "rapid_blink", c.rapid_blink;
+      "inverse", c.inverse; "hidden", c.hidden; "strikethru", c.strikethru;
+      "overline", c.overline;
+    ] in
+    let pp_opt ppf = function
+      | None -> Format.pp_print_string ppf "None"
+      | Some d -> pp_color_def ppf d
+    in
+    Format.fprintf ppf "{%s; fg=%a; bg=%a}"
+      (String.concat "," (List.filter_map (fun (n, b) -> if b then Some n else None) flags))
+      pp_opt c.fg_color pp_opt c.bg_color
+  ) ( = )
+
+let no_styles = {
+  bold = false; dim = false; italic = false; underline = false; blink = false;
+  rapid_blink = false; inverse = false; hidden = false; strikethru = false;
+  overline = false; fg_color = None; bg_color = None;
+}
+
+(* An RgbColor as its 0-255 components *)
+let rgb_of = function
+  | RgbColor c -> let x = rgba_of_color c in Some (x.r, x.g, x.b)
+  | NamedBasicColor _ | Named256Color _ -> None
+
+let check_rgb msg expected def =
+  check (option (triple int int int)) msg (Some expected) (rgb_of def)
 
 (* ===== Style Module Tests ===== *)
 
 let test_style_valid_names () =
-  check bool "bold" true (try ignore (Style.of_string "bold"); true with _ -> false);
-  check bool "dim" true (try ignore (Style.of_string "dim"); true with _ -> false);
-  check bool "italic" true (try ignore (Style.of_string "italic"); true with _ -> false);
-  check bool "underline" true (try ignore (Style.of_string "underline"); true with _ -> false);
-  check bool "blink" true (try ignore (Style.of_string "blink"); true with _ -> false);
-  check bool "rapid-blink" true (try ignore (Style.of_string "rapid-blink"); true with _ -> false);
-  check bool "inverse" true (try ignore (Style.of_string "inverse"); true with _ -> false);
-  check bool "hidden" true (try ignore (Style.of_string "hidden"); true with _ -> false);
-  check bool "strikethru" true (try ignore (Style.of_string "strikethru"); true with _ -> false);
-  check bool "overline" true (try ignore (Style.of_string "overline"); true with _ -> false)
+  let code name = Style.to_code (Style.of_string name) in
+  check int "bold" 1 (code "bold");
+  check int "dim" 2 (code "dim");
+  check int "italic" 3 (code "italic");
+  check int "underline" 4 (code "underline");
+  check int "blink" 5 (code "blink");
+  check int "rapid-blink" 6 (code "rapid-blink");
+  check int "inverse" 7 (code "inverse");
+  check int "hidden" 8 (code "hidden");
+  check int "strikethru" 9 (code "strikethru");
+  check int "overline" 53 (code "overline")
 
 let test_style_invalid_names () =
   check_raises "unknown style"
@@ -30,15 +75,10 @@ let test_style_invalid_names () =
 
 let test_style_case_insensitive () =
   (* Style names are case-insensitive *)
-  let is_bold = function Ok Style.Bold -> true | _ -> false in
-  check bool "Bold (title case) -> Bold" true
-    (is_bold (try Ok (Style.of_string "Bold") with e -> Error e));
-
-  check bool "BOLD (all caps) -> Bold" true
-    (is_bold (try Ok (Style.of_string "BOLD") with e -> Error e));
-
-  check bool "UnDeRlInE (mixed) -> Underline" true
-    (try Style.of_string "UnDeRlInE" = Style.Underline with _ -> false)
+  let code name = Style.to_code (Style.of_string name) in
+  check int "Bold (title case) -> Bold" 1 (code "Bold");
+  check int "BOLD (all caps) -> Bold" 1 (code "BOLD");
+  check int "UnDeRlInE (mixed) -> Underline" 4 (code "UnDeRlInE")
 
 let test_style_to_code () =
   check int "Bold -> 1" 1 (Style.to_code Bold);
@@ -56,9 +96,13 @@ let test_style_to_code () =
 
 let test_from_name_valid () =
   (* Test xterm256 colors *)
-  let is_named256 = function Named256Color _ -> true | _ -> false in
-  check bool "red is xterm256" true (is_named256 (from_name "red"));
-  check bool "dark-olive-green-1a is xterm256" true (is_named256 (from_name "dark-olive-green-1a"))
+  let code256 = function Named256Color c -> Some (Xterm256.to_code c) | _ -> None in
+  check (option int) "red is xterm256 code 9" (Some 9) (code256 (from_name "red"));
+  check (option int) "dark-olive-green-1a is xterm256 code 191" (Some 191)
+    (code256 (from_name "dark-olive-green-1a"));
+  (* Basic names fall back to the Basic palette *)
+  let code16 = function NamedBasicColor c -> Some (Basic.to_code c) | _ -> None in
+  check (option int) "basic-red is basic code 31" (Some 31) (code16 (from_name "basic-red"))
 
 let test_from_name_invalid () =
   check_raises "invalid color name"
@@ -66,14 +110,13 @@ let test_from_name_invalid () =
     (fun () -> ignore (from_name "notacolor"))
 
 let test_from_hex_valid () =
-  let is_rgb = function RgbColor _ -> true | _ -> false in
   (* Short form #RGB *)
-  check bool "#fc9 valid" true (is_rgb (from_hex "#fc9"));
+  check_rgb "#fc9" (255, 204, 153) (from_hex "#fc9");
   (* Long form #RRGGBB *)
-  check bool "#f0c090 valid" true (is_rgb (from_hex "#f0c090"));
+  check_rgb "#f0c090" (240, 192, 144) (from_hex "#f0c090");
   (* Case insensitive *)
-  check bool "#FC9 (uppercase) valid" true (is_rgb (from_hex "#FC9"));
-  check bool "#F0C090 (uppercase) valid" true (is_rgb (from_hex "#F0C090"))
+  check_rgb "#FC9 (uppercase)" (255, 204, 153) (from_hex "#FC9");
+  check_rgb "#F0C090 (uppercase)" (240, 192, 144) (from_hex "#F0C090")
 
 let test_from_hex_invalid () =
   check_raises "invalid hex: too short"
@@ -85,12 +128,11 @@ let test_from_hex_invalid () =
     (fun () -> ignore (from_hex "#xyz"))
 
 let test_from_rgb_valid () =
-  let is_rgb = function RgbColor _ -> true | _ -> false in
   (* Valid boundary values *)
-  check bool "black (0,0,0)" true (is_rgb (from_rgb "0" "0" "0"));
-  check bool "white (255,255,255)" true (is_rgb (from_rgb "255" "255" "255"));
-  check bool "red (255,0,0)" true (is_rgb (from_rgb "255" "0" "0"));
-  check bool "gray (128,128,128)" true (is_rgb (from_rgb "128" "128" "128"))
+  check_rgb "black (0,0,0)" (0, 0, 0) (from_rgb "0" "0" "0");
+  check_rgb "white (255,255,255)" (255, 255, 255) (from_rgb "255" "255" "255");
+  check_rgb "red (255,0,0)" (255, 0, 0) (from_rgb "255" "0" "0");
+  check_rgb "gray (128,128,128)" (128, 128, 128) (from_rgb "128" "128" "128")
 
 let test_from_rgb_invalid () =
   check_raises "out of range: 256"
@@ -114,16 +156,16 @@ let test_from_rgb_invalid () =
     (fun () -> ignore (from_rgb "0" "0" "-255"))
 
 let test_from_hsl_valid () =
-  let is_rgb = function RgbColor _ -> true | _ -> false in
   (* Valid HSL *)
-  check bool "red HSL (0,100,50)" true (is_rgb (from_hsl "0" "100" "50"));
+  check_rgb "red HSL (0,100,50)" (255, 0, 0) (from_hsl "0" "100" "50");
+  check_rgb "hue 75" (191, 255, 0) (from_hsl "75" "100" "50");
   (* Hue wraparound (> 360) *)
-  check bool "hue wraparound (435 = 75)" true (is_rgb (from_hsl "435" "100" "50"));
+  check_rgb "hue wraparound (435 = 75)" (191, 255, 0) (from_hsl "435" "100" "50");
   (* Negative hue (-285 = 75) *)
-  check bool "negative hue (-285 = 75)" true (is_rgb (from_hsl "-285" "100" "50"));
+  check_rgb "negative hue (-285 = 75)" (191, 255, 0) (from_hsl "-285" "100" "50");
   (* Boundary saturation/lightness *)
-  check bool "black HSL (0,0,0)" true (is_rgb (from_hsl "0" "0" "0"));
-  check bool "white HSL (0,0,100)" true (is_rgb (from_hsl "0" "0" "100"))
+  check_rgb "black HSL (0,0,0)" (0, 0, 0) (from_hsl "0" "0" "0");
+  check_rgb "white HSL (0,0,100)" (255, 255, 255) (from_hsl "0" "0" "100")
 
 let test_from_hsl_invalid () =
   check_raises "saturation > 100"
@@ -146,18 +188,15 @@ let test_from_hsl_invalid () =
 
 let test_qualified_none () =
   let color = from_hex "#fc9" in
-  let is_fg = function Foreground _ -> true | _ -> false in
-  check bool "None -> Foreground" true (is_fg (qualified None color))
+  check token "None -> Foreground" (Foreground color) (qualified None color)
 
 let test_qualified_fg () =
   let color = from_hex "#fc9" in
-  let is_fg = function Foreground _ -> true | _ -> false in
-  check bool "fg -> Foreground" true (is_fg (qualified (Some "fg") color))
+  check token "fg -> Foreground" (Foreground color) (qualified (Some "fg") color)
 
 let test_qualified_bg () =
   let color = from_hex "#fc9" in
-  let is_bg = function Background _ -> true | _ -> false in
-  check bool "bg -> Background" true (is_bg (qualified (Some "bg") color))
+  check token "bg -> Background" (Background color) (qualified (Some "bg") color)
 
 let test_qualified_invalid () =
   let color = from_hex "#fc9" in
@@ -168,62 +207,44 @@ let test_qualified_invalid () =
 (* ===== Token Aggregation Tests ===== *)
 
 let test_compound_empty () =
-  let result = compound_of_tokens [] in
-  check bool "all bools false" true
-    (not result.bold && not result.dim && not result.italic &&
-     not result.underline && not result.blink && not result.rapid_blink &&
-     not result.inverse && not result.hidden && not result.strikethru &&
-     not result.overline);
-  check bool "no fg color" true (result.fg_color = None);
-  check bool "no bg color" true (result.bg_color = None)
+  check compound "nothing set" no_styles (compound_of_tokens [])
 
 let test_compound_single_control () =
-  let result = compound_of_tokens [Control Bold] in
-  check bool "bold set" true result.bold;
-  check bool "others false" true
-    (not result.dim && not result.italic)
+  check compound "bold set" { no_styles with bold = true }
+    (compound_of_tokens [Control Bold])
 
 let test_compound_multiple_controls () =
-  let result = compound_of_tokens [Control Bold; Control Underline; Control Italic] in
-  check bool "bold set" true result.bold;
-  check bool "underline set" true result.underline;
-  check bool "italic set" true result.italic;
-  check bool "dim not set" true (not result.dim)
+  check compound "bold, underline and italic set"
+    { no_styles with bold = true; underline = true; italic = true }
+    (compound_of_tokens [Control Bold; Control Underline; Control Italic])
 
 let test_compound_duplicate_controls () =
   (* Multiple same control - still just sets flag once *)
-  let result = compound_of_tokens [Control Bold; Control Bold; Control Bold] in
-  check bool "bold set (once)" true result.bold;
-  check bool "others false" true (not result.dim)
+  check compound "bold set" { no_styles with bold = true }
+    (compound_of_tokens [Control Bold; Control Bold; Control Bold])
 
 let test_compound_foreground_color () =
   let color = from_hex "#fc9" in
-  let result = compound_of_tokens [Foreground color] in
-  check bool "fg color set" true (result.fg_color <> None);
-  check bool "bg color not set" true (result.bg_color = None)
+  check compound "fg color set" { no_styles with fg_color = Some color }
+    (compound_of_tokens [Foreground color])
 
 let test_compound_background_color () =
   let color = from_hex "#fc9" in
-  let result = compound_of_tokens [Background color] in
-  check bool "bg color set" true (result.bg_color <> None);
-  check bool "fg color not set" true (result.fg_color = None)
+  check compound "bg color set" { no_styles with bg_color = Some color }
+    (compound_of_tokens [Background color])
 
 let test_compound_both_colors () =
   let fg_color = from_hex "#fc9" in
   let bg_color = from_hex "#f0c090" in
-  let result = compound_of_tokens [Foreground fg_color; Background bg_color] in
-  check bool "both colors set" true
-    (result.fg_color <> None && result.bg_color <> None)
+  check compound "both colors set"
+    { no_styles with fg_color = Some fg_color; bg_color = Some bg_color }
+    (compound_of_tokens [Foreground fg_color; Background bg_color])
 
 let test_compound_multiple_fg_colors_last_wins () =
-  (* Last color wins *)
   let color1 = from_hex "#fc9" in
   let color2 = from_hex "#f0c090" in
   let result = compound_of_tokens [Foreground color1; Foreground color2] in
-  check bool "fg color set" true (result.fg_color <> None);
-  (* Should be color2, but we can't directly compare Gg.v4 *)
-  let is_rgb = function Some (RgbColor _) -> true | _ -> false in
-  check bool "last color is RgbColor" true (is_rgb result.fg_color)
+  check (option color_def) "last fg color wins" (Some color2) result.fg_color
 
 let test_compound_mixed_tokens () =
   let fg_color = from_hex "#fc9" in
@@ -235,12 +256,11 @@ let test_compound_mixed_tokens () =
       Background bg_color;
       Control Italic;
     ] in
-  check bool "bold set" true result.bold;
-  check bool "underline set" true result.underline;
-  check bool "italic set" true result.italic;
-  check bool "fg color set" true (result.fg_color <> None);
-  check bool "bg color set" true (result.bg_color <> None);
-  check bool "dim not set" true (not result.dim)
+  check compound "styles and colors set"
+    { no_styles with
+      bold = true; underline = true; italic = true;
+      fg_color = Some fg_color; bg_color = Some bg_color }
+    result
 
 (* ===== RGBA Conversion Tests ===== *)
 

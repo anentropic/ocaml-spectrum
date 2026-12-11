@@ -25,31 +25,26 @@ let test_rgb_to_ansi256 () =
   check int "black -> ANSI 16" 16 (Perceptual.rgb_to_ansi256 black);
 
   let mid_gray = Color.Rgb.(v 128 128 128 |> to_gg) in
-  let gray_code = Perceptual.rgb_to_ansi256 mid_gray in
-  check bool "mid gray in grey range" true (gray_code >= 232 && gray_code <= 255);
+  check int "mid gray -> ANSI 244" 244 (Perceptual.rgb_to_ansi256 mid_gray);
 
   let white = Color.Rgb.(v 255 255 255 |> to_gg) in
   check int "white -> ANSI 231" 231 (Perceptual.rgb_to_ansi256 white);
 
   (* Test a specific color cube entry *)
   let color = Color.Rgb.(v 95 135 215 |> to_gg) in
-  let code = Perceptual.rgb_to_ansi256 color in
-  check bool "color in cube range" true (code >= 16 && code <= 231)
+  check int "cube entry (95,135,215) -> ANSI 68" 68 (Perceptual.rgb_to_ansi256 color)
 
 (* Test RGB to ANSI-16 conversion with Perceptual algorithm *)
 let test_rgb_to_ansi16 () =
   (* Test that primary colors map to correct ANSI-16 codes *)
   let red = Color.Rgb.(v 255 0 0 |> to_gg) in
-  let red_code = Perceptual.rgb_to_ansi16 red in
-  check bool "red maps to ANSI-16 red range" true (red_code >= 31 && red_code <= 91);
+  check int "red -> ANSI 91" 91 (Perceptual.rgb_to_ansi16 red);
 
   let green = Color.Rgb.(v 0 255 0 |> to_gg) in
-  let green_code = Perceptual.rgb_to_ansi16 green in
-  check bool "green maps to ANSI-16 green range" true (green_code >= 32 && green_code <= 92);
+  check int "green -> ANSI 92" 92 (Perceptual.rgb_to_ansi16 green);
 
   let blue = Color.Rgb.(v 0 0 255 |> to_gg) in
-  let blue_code = Perceptual.rgb_to_ansi16 blue in
-  check bool "blue maps to ANSI-16 blue range" true (blue_code >= 34 && blue_code <= 94);
+  check int "blue -> ANSI 94" 94 (Perceptual.rgb_to_ansi16 blue);
 
   (* Test black and white *)
   let black = Color.Rgb.(v 0 0 0 |> to_gg) in
@@ -62,17 +57,14 @@ let test_rgb_to_ansi16 () =
 let test_color_cube_boundaries () =
   (* Test colors at the edges of xterm-256 color cube *)
   let min_color = Color.Rgb.(v 0 0 0 |> to_gg) in
-  let min_code = Perceptual.rgb_to_ansi256 min_color in
-  check bool "minimum color in valid range" true (min_code >= 0 && min_code <= 255);
+  check int "minimum color -> ANSI 16" 16 (Perceptual.rgb_to_ansi256 min_color);
 
   let max_color = Color.Rgb.(v 255 255 255 |> to_gg) in
-  let max_code = Perceptual.rgb_to_ansi256 max_color in
-  check bool "maximum color in valid range" true (max_code >= 0 && max_code <= 255);
+  check int "maximum color -> ANSI 231" 231 (Perceptual.rgb_to_ansi256 max_color);
 
   (* Test quantization of values between color cube entries *)
   let between = Color.Rgb.(v 100 150 200 |> to_gg) in
-  let between_code = Perceptual.rgb_to_ansi256 between in
-  check bool "in-between color quantized to valid code" true (between_code >= 16 && between_code <= 231)
+  check int "(100,150,200) -> ANSI 67 (95,135,175)" 67 (Perceptual.rgb_to_ansi256 between)
 
 (* Test Color.to_hsva *)
 let test_to_hsva () =
