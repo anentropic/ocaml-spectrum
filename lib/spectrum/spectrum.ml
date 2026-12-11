@@ -46,10 +46,8 @@ module Stag = struct
     | Hex h ->
       let hex = if String.length h > 0 && h.[0] = '#' then h else "#" ^ h in
       Parser.from_hex hex
-    | Rgb (r, g, b) ->
-      Parser.from_rgb (string_of_int r) (string_of_int g) (string_of_int b)
-    | Hsl (h, s, l) ->
-      Parser.from_hsl (string_of_float h) (string_of_float s) (string_of_float l)
+    | Rgb (r, g, b) -> Parser.rgb_color r g b
+    | Hsl (h, s, l) -> Parser.hsl_color h s l
 
   let token_of_t = function
     | Fg c -> Parser.Foreground (color_def_of_color c)
