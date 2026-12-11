@@ -66,7 +66,6 @@
   (color (>= 0.3.0))
   (gg (>= 1.0.0))
   (re (>= 1.11.0))
-  (ppx_deriving (>= 5.2))
   (spectrum_palettes (= :version))
   (spectrum_palette_ppx (= :version))
 
