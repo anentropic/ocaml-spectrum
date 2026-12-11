@@ -169,45 +169,23 @@ module Perceptual : Converter = struct
 
   let ansi256_nearest = Palette.nearest_of_list ansi256_target_colors
 
-  let index_of_color_exn colors target ~msg =
-    let rec find_index i = function
-      | [] -> invalid_arg msg
-      | c :: rest ->
-        if c = target then i else find_index (i + 1) rest
-    in
-    find_index 0 colors
+  (* [nearest] returns one of the palette's own colours, so a table keyed by
+     those colours gives its code. *)
+  let code_table colors code_of_index =
+    let table = Hashtbl.create (List.length colors) in
+    List.iteri (fun i c -> Hashtbl.replace table c (code_of_index i)) colors;
+    Hashtbl.find table
 
-  let rgb_to_ansi16_code (r, g, b) =
-    (* Find the matching color in the palette and return its code *)
-    let target = Color.of_rgb r g b in
-    let i =
-      index_of_color_exn
-        Ansi16_palette.color_list
-        target
-        ~msg:"Not in ANSI 16-color palette"
-    in
-    if i < 8 then 30 + i else 90 + (i - 8)
+  let ansi256_code = code_table ansi256_target_colors (fun i -> i + 16)
 
-  let ansi256_lookup =
-    let table = Hashtbl.create 256 in
-    List.iteri (fun i c -> Hashtbl.add table c (i + 16)) ansi256_target_colors;
-    table
+  let ansi16_code =
+    code_table Ansi16_palette.color_list
+      (fun i -> if i < 8 then 30 + i else 90 + (i - 8))
 
   let rgb_to_ansi256 ?grey_threshold:_ color_v4 =
-    let target = ansi256_nearest color_v4 in
-    try Hashtbl.find ansi256_lookup target
-    with Not_found ->
-      let i =
-        index_of_color_exn
-          ansi256_target_colors
-          target
-          ~msg:"Not in ANSI 256-color target palette"
-      in
-      i + 16
+    ansi256_code (ansi256_nearest color_v4)
 
   let rgb_to_ansi16 color_v4 =
-    Ansi16_palette.nearest color_v4
-    |> Color.to_rgba
-    |> fun c -> rgb_to_ansi16_code (c.r, c.g, c.b)
+    ansi16_code (Ansi16_palette.nearest color_v4)
 
 end
