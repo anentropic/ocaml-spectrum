@@ -93,32 +93,32 @@ module Color = struct
     let c = to_rgba' color_v4 in
     let v = max3 c.r c.g c.b in
     let diff = v -. (min3 c.r c.g c.b) in
-    let diffc c' = (v -. c') /. 6. /. (diff +. 1.) /. 2. in
-    let h, s = match diff with
-      | 0. -> 0., 0.
-      | _ -> begin
-          let rdiff = diffc c.r
-          and gdiff = diffc c.g
-          and bdiff = diffc c.b in
-          let s = diff /. v in
-          let h =
-            if c.r == v then
-              bdiff -. gdiff
-            else if c.g == v then
-              (1. /. 3.) +. rdiff -. bdiff
-            else
-              (2. /. 3.) +. gdiff -. rdiff
-          in
-          let h =
-            if h < 0. then
-              h +. 1.
-            else if h > 1. then
-              h -. 1.
-            else
-              h
-          in
-          h, s
-        end
+    let diffc c' = (v -. c') /. 6. /. diff +. 0.5 in
+    let h, s =
+      if diff = 0. then 0., 0.
+      else begin
+        let rdiff = diffc c.r
+        and gdiff = diffc c.g
+        and bdiff = diffc c.b in
+        let s = diff /. v in
+        let h =
+          if c.r = v then
+            bdiff -. gdiff
+          else if c.g = v then
+            (1. /. 3.) +. rdiff -. bdiff
+          else
+            (2. /. 3.) +. gdiff -. rdiff
+        in
+        let h =
+          if h < 0. then
+            h +. 1.
+          else if h > 1. then
+            h -. 1.
+          else
+            h
+        in
+        h, s
+      end
     in
     {
       h = h *. 360.;
