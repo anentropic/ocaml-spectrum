@@ -3,6 +3,7 @@
  (public_name spectrum_palettes)
  (preprocess
   (pps spectrum_palette_ppx))
+ (preprocessor_deps 16-colors.json 256-colors.json)
  (libraries spectrum_palette_ppx))
 
 (documentation

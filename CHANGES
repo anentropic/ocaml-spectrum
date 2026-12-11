@@ -1,11 +1,14 @@
 # Changes
 
-## Unreleased (2026-02-15)
+## 1.0.0.alpha3 (2026-12-11)
 
 - runtime serializer selection now follows detected terminal capability (`True_color`, `Eight_bit`, `Basic`)
 - test suites under `lib/*/test/` include `lexer`, `printing`, `capabilities`, and `conversion`
 - expanded capability-detection coverage for all recognised CI providers and TERM 16-color recogniser patterns
 - documentation status refreshed to reflect currently green local clean test runs
+- fix `Spectrum_tools.Convert.Color.to_hsva`, which returned the wrong hue for every colour but black and white
+- fix the 16-colour palette: `basic-white` (ANSI 37) is now 192,192,192 and `bright-black` (ANSI 90) is 128,128,128, as in xterm's codes 7 and 8; they were swapped
+- `spectrum_tools` no longer depends on `ppx_deriving`
 
 ## Historical
 

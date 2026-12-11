@@ -99,29 +99,44 @@ let from_hex hex =
   | Some color -> color |> rgbcolor
   | None -> raise @@ InvalidHexColor hex  (* unreachable *)
 
+let in_256 i = i >= 0 && i < 256
+
 let parse_int_256 s =
   match int_of_string s with
-  | i when i >= 0 && i < 256 -> i
+  | i when in_256 i -> i
   | _ -> raise @@ InvalidRgbColor s
 
-let from_rgb r g b =
-  let r = parse_int_256 r in
-  let g = parse_int_256 g in
-  let b = parse_int_256 b in
+let check_int_256 i =
+  if in_256 i then i else raise @@ InvalidRgbColor (string_of_int i)
+
+let rgb_color r g b =
+  let r = check_int_256 r in
+  let g = check_int_256 g in
+  let b = check_int_256 b in
   Color.Rgb.(v r g b |> to_gg)
   |> rgbcolor
 
+let from_rgb r g b =
+  rgb_color (parse_int_256 r) (parse_int_256 g) (parse_int_256 b)
+
+let is_percent x = x >= 0. && x <= 100.
+
 let parse_float_percent s =
   match float_of_string s with
-  | i when i >= 0. && i <= 100. -> i
+  | x when is_percent x -> x
   | _ -> raise @@ InvalidPercentage s
 
-let from_hsl h s l =
-  let h = float_of_string h in
-  let s = parse_float_percent s /. 100. in
-  let l = parse_float_percent l /. 100. in
+let check_percent x =
+  if is_percent x then x else raise @@ InvalidPercentage (string_of_float x)
+
+let hsl_color h s l =
+  let s = check_percent s /. 100. in
+  let l = check_percent l /. 100. in
   Color.Hsl.(v h s l |> to_gg)
   |> rgbcolor
+
+let from_hsl h s l =
+  hsl_color (float_of_string h) (parse_float_percent s) (parse_float_percent l)
 
 let qualified q color =
   match q with

@@ -182,6 +182,11 @@ let test_invalid_rgb_range () =
     (Spectrum.Parser.InvalidRgbColor "300")
     (fun () -> ignore (Spectrum.Stag.stag [Spectrum.Stag.Fg (Spectrum.Stag.Rgb (300, 0, 0))]))
 
+let test_invalid_hsl_percentage () =
+  check_raises "hsl saturation out of range"
+    (Spectrum.Parser.InvalidPercentage "101.")
+    (fun () -> ignore (Spectrum.Stag.stag [Spectrum.Stag.Fg (Spectrum.Stag.Hsl (0., 101., 50.))]))
+
 let () =
   Test_runner.run "Stag" ~junit_filename:"junit-stag.xml" [
     "Styles", [
@@ -222,5 +227,6 @@ let () =
       test_case "Invalid color name" `Quick test_invalid_color_name;
       test_case "Invalid hex" `Quick test_invalid_hex;
       test_case "Invalid RGB range" `Quick test_invalid_rgb_range;
+      test_case "Invalid HSL percentage" `Quick test_invalid_hsl_percentage;
     ];
   ]

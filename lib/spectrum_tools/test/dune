@@ -13,7 +13,7 @@
  (name test_utils)
  (package spectrum_tools)
  (modules test_utils)
- (libraries alcotest junit_alcotest test_runner spectrum_tools color gg))
+ (libraries alcotest junit_alcotest test_runner spectrum_tools))
 
 (test
  (name test_query)
