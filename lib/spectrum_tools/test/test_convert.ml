@@ -104,6 +104,25 @@ let test_to_hsva () =
   check bool "red value ≈ 100" true (Float.abs (hsva.v -. 100.) < 1.);
   check bool "red hue in range" true (hsva.h >= 0. && hsva.h <= 360.)
 
+(* Known hues (and s, v), computed with Python's colorsys.rgb_to_hsv *)
+let test_to_hsva_known_values () =
+  let open Color.Hsva in
+  let cases = [
+    ("red", (255, 0, 0), (0., 100., 100.));
+    ("green", (0, 255, 0), (120., 100., 100.));
+    ("blue", (0, 0, 255), (240., 100., 100.));
+    ("orange", (255, 128, 0), (30.118, 100., 100.));
+    ("azure", (0, 128, 255), (209.882, 100., 100.));
+    ("rose", (255, 0, 128), (329.882, 100., 100.));
+    ("steel blue", (51, 102, 153), (210., 66.667, 60.));
+  ] in
+  List.iter (fun (name, (r, g, b), (h, s, v)) ->
+      let hsva = Color.to_hsva (Color.of_rgb r g b) in
+      check (float 0.01) (name ^ " hue") h hsva.h;
+      check (float 0.01) (name ^ " saturation") s hsva.s;
+      check (float 0.01) (name ^ " value") v hsva.v
+    ) cases
+
 let () =
   Test_runner.run "Convert" ~junit_filename:"junit-convert.xml" [
     "RGB to ANSI-256", [
@@ -115,5 +134,6 @@ let () =
     ];
     "Color.to_hsva", [
       test_case "basic conversions" `Quick test_to_hsva;
+      test_case "known hue, saturation and value" `Quick test_to_hsva_known_values;
     ];
   ]
