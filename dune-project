@@ -1,6 +1,6 @@
 (lang dune 3.9)
 (name spectrum)
-(version 1.0.0.alpha2)
+(version 1.0.0.alpha3)
 
 (generate_opam_files true)
 

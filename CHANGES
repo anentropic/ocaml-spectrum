@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased (2026-02-15)
+## 1.0.0.alpha3 (2026-12-11)
 
 - runtime serializer selection now follows detected terminal capability (`True_color`, `Eight_bit`, `Basic`)
 - test suites under `lib/*/test/` include `lexer`, `printing`, `capabilities`, and `conversion`
