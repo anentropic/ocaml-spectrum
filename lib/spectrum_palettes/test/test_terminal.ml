@@ -90,7 +90,16 @@ let test_basic_to_color () =
 
   let bright_white = Basic.to_color (Basic.of_string "bright-white") in
   check v4_testable "bright-white is RGB(255,255,255)"
-    (rgb 255 255 255) bright_white
+    (rgb 255 255 255) bright_white;
+
+  (* The same RGB values as xterm-256 codes 7 (silver) and 8 (grey) *)
+  let basic_white = Basic.to_color (Basic.of_string "basic-white") in
+  check v4_testable "basic-white is RGB(192,192,192)"
+    (rgb 192 192 192) basic_white;
+
+  let bright_black = Basic.to_color (Basic.of_string "bright-black") in
+  check v4_testable "bright-black is RGB(128,128,128)"
+    (rgb 128 128 128) bright_black
 
 let test_basic_color_list () =
   check int "Basic has 16 colors" 16
