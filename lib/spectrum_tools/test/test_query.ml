@@ -182,7 +182,9 @@ let test_query_non_tty () =
     )
 
 let test_set_raw_non_tty () =
-  (* Test that set_raw raises for non-TTY *)
+  (* Test that set_raw raises for non-TTY. Unix.tcgetattr is not
+     implemented on Windows, where it raises Invalid_argument instead. *)
+  if Sys.win32 then Alcotest.skip ();
   let read_fd, write_fd = Unix.pipe () in
   Fun.protect
     ~finally:(fun () -> Unix.close read_fd; Unix.close write_fd)
